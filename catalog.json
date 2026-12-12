@@ -10,7 +10,7 @@
       "在地图上追踪附近角色。",
       "주변 캐릭터를 지도에서 추적합니다."
     ],
-    "Discovery": "5d9248dd10fbde5f04bcf35d55a52f2969766d2819ae1df2a3f9e3cc5436e4c3"
+    "Discovery": "aa53188dbb932ccea14a55f3ef9de6f9fd32afe19a87abb790916940df289d4c"
   },
   {
     "Name": "Bahamut Guide",
@@ -23,7 +23,7 @@
       "按机制调整绝巴哈图片提醒。",
       "절 바하무트 기믹별 이미지 알림을 조정합니다."
     ],
-    "Discovery": "5984027c3a06fc767b21793cb29438d9d1525c64c3c06420999054f05c4ea807"
+    "Discovery": "21fa9cee47ddec3623d6284cdeeb5b82489fe715abcce1f8eb9bec2223f5ac28"
   },
   {
     "Name": "Chat Relay",
@@ -36,7 +36,7 @@
       "将聊天和表情转发到 Discord。",
       "채팅과 감정 표현을 Discord로 전송합니다."
     ],
-    "Discovery": "335013e4442a23f56500fc004cedaa4158980bc4527976f741f9dab2bab164c3"
+    "Discovery": "ff35e579e3333c0932da706097227ed8281afac2af381356b54bd18df7bb2da3"
   },
   {
     "Name": "Food Buff Overlay",
@@ -49,7 +49,7 @@
       "监控食物效果并提醒。",
       "음식 효과를 확인하고 알려줍니다."
     ],
-    "Discovery": "690508e4897468bec3c36f232aae409d0e4d41c3a4c383e95539a06bac13cdb6"
+    "Discovery": "8cc4a534f644aa943d2211c8314943e3bf191166c101fcf32c409c5bb2169a75"
   },
   {
     "Name": "PvP Chronicle",
@@ -62,7 +62,7 @@
       "记录并显示 PvP 击杀和助攻。",
       "PvP 처치와 도움을 기록합니다."
     ],
-    "Discovery": "a27c16974d9bb8192c3547eb32eafacb263a1ace81dde939a2f22e60f7cde39e"
+    "Discovery": "a9c1646c1878aba9e4461e3a7c6b1b4661a9cf37c28979801cff04a6dba1ab17"
   },
   {
     "Name": "SocialDistance",
@@ -75,7 +75,7 @@
       "显示玩家距离和接近警告。",
       "플레이어 간 거리와 접근 경고를 표시합니다."
     ],
-    "Discovery": "53404fd3f0c3aacebd9808f1b57a31fd226077bb8553e18c14556e8e411fbe48"
+    "Discovery": "ce6bce4ab609c52b8606883cb3ca96da8bcc43d860f684d462ff76b2db271473"
   },
   {
     "Name": "SSRename",
@@ -88,7 +88,7 @@
       "自动重命名游戏截图。",
       "게임 스크린샷 이름을 자동으로 변경합니다."
     ],
-    "Discovery": "171b6e20264f4bdb219eb3090d29b2b2d2ca200950aafdfa1c423d9eab28a96a"
+    "Discovery": "50b4e3db89f8a922d6a0584a3edca74e0c3f2bf39a81dc4b2c25ce96daefe628"
   },
   {
     "Name": "Target Marker Overlay",
@@ -101,7 +101,7 @@
       "显示目标标记的持有者。",
       "대상 표식이 붙은 캐릭터를 표시합니다."
     ],
-    "Discovery": "14bc9d31e9445b19fe4635e2a022ac800277dc1f04c94346a10e59647b3fc72c"
+    "Discovery": "066a95edad3088920693b05ff1ceee47ebe75a4a83ea47e5da97be63f25c80f6"
   },
   {
     "Name": "Timeline Notice Editor",
@@ -114,6 +114,6 @@
       "调整时间轴图片通知的位置。",
       "타임라인 이미지 알림 위치를 조정합니다."
     ],
-    "Discovery": "1ee8deeefa737ec4f59a822da3fb92767d9708e364382ab411d3f779025cd291"
+    "Discovery": "e25923e3439d095051b84ae3b1416cfd056d9dc76c53e556a9e1141b9886ceec"
   }
 ]
