@@ -51,6 +51,7 @@ namespace RoxyzsActPlugin
         PluginUpdatePage updates;
         string updateLanguage;
         ListView list;
+        readonly Dictionary<string,ListViewItem> rows = new Dictionary<string,ListViewItem>();
         Label status,feedback;
         Action<Exception> onFailure;
         System.Windows.Forms.Timer saveTimer,completion;
@@ -68,6 +69,7 @@ namespace RoxyzsActPlugin
         public void InitPlugin(TabPage page, Label label)
         {
             status=label;
+            saved = null;
             prefs = new Preferences();
             try
             {
@@ -84,9 +86,18 @@ namespace RoxyzsActPlugin
             catch (Exception ex) { status.Text=ex.Message; }
             prefs.Language=Math.Max(0,Math.Min(3,prefs.Language));
             packages=new Packages(Path.Combine(root,"packages"));
-            entries=Entry.All;
-            if(prefs.CatalogJson!=null)
-                Try(()=>entries=Catalog.Parse(prefs.CatalogJson));
+            try
+            {
+                entries = prefs.CatalogJson == null ? Entry.All : Catalog.Parse(prefs.CatalogJson);
+            }
+            catch (Exception ex) when (prefs.CatalogJson != null)
+            {
+                // A broken cache cannot satisfy a 304 response. Fetch a fresh copy on the next check.
+                status.Text = ErrorText(ex);
+                prefs.CatalogJson = null;
+                prefs.CatalogETag = null;
+                entries = Entry.All;
+            }
             page.Text=Title;
             surface=new Panel { Dock=DockStyle.Fill, BackColor=Color.FromArgb(241,244,248), Padding=new Padding(8) };
             page.Controls.Add(surface);
@@ -112,7 +123,9 @@ namespace RoxyzsActPlugin
             languagePage=new PluginLanguagePage(LanguageCode);
             languagePage.LanguageChanged+=(s,e)=>{
                 prefs.Language=Array.IndexOf(PluginLanguagePage.Codes,languagePage.LanguageCode);
+                var selection = Selected;
                 Build();
+                RefreshList(selection);
                 foreach(var slot in active.Values.ToArray()) Try(()=>ApplyLanguage(slot.Item1,slot.Item2));
             };
             tabs.AddContentPage(config);
@@ -188,25 +201,56 @@ namespace RoxyzsActPlugin
             config.Controls.Add(list);
             var bar=Bar(); config.Controls.Add(bar);
             Button(bar,L("Enable","オン","启用","켜기"),()=>{var i=Selected;if(i!=null) Enable(i);});
-            Button(bar,L("Disable","オフ","停用","끄기"),()=>{var i=Selected;if(i!=null){Stop(i);prefs.Enabled.Remove(i.Repo);RefreshList(i);}});
+            Button(bar,L("Disable","オフ","停用","끄기"),()=>{var i=Selected;if(i!=null){Stop(i);prefs.Enabled.Remove(i.Repo);RefreshRow(i);}});
             Button(bar,L("Update selected","個別更新","更新所选","선택 업데이트"),()=>{var i=Selected;if(i!=null)UpdateChildren(new[]{i});});
             Button(bar,L("Update all installed","一括更新","更新全部已安装插件","설치된 항목 모두 업데이트"),()=>UpdateChildren(entries.Where(i=>VersionOf(i)!=null).ToArray()));
             Button(bar,L("Refresh list","一覧を更新","刷新列表","목록 새로 고침"),()=>{ClearHighlights();RefreshCatalog(false);});
             Button(bar,"GitHub",()=>{if(Selected!=null) Open(Selected.Url);});
             AddRenameControls(bar);
             support.Controls.Add(BuildSupportLayout());
-            RefreshList();
         }
         void RefreshList(Entry selected=null)
         {
-            selected=selected??Selected??entries.FirstOrDefault();list.BeginUpdate();list.Items.Clear();
-            foreach(var i in entries)
+            selected = selected ?? Selected;
+            list.BeginUpdate();
+            try
             {
-                var row=new ListViewItem(new[]{TabName(i),active.ContainsKey(i)?"ON":"OFF",VersionOf(i)??"—",i.Description[prefs.Language]}){Tag=i};
-                if(updatedRepos.Contains(i.Repo)){row.BackColor=Color.FromArgb(218,244,220);row.ForeColor=Color.FromArgb(22,74,39);row.SubItems[1].Text+=" ✓";}
-                list.Items.Add(row);row.Selected=i==selected;
+                rows.Clear();
+                list.Items.Clear();
+                ListViewItem selection = null;
+                foreach (var entry in entries)
+                {
+                    var row = new ListViewItem(new[] { TabName(entry), "", VersionOf(entry) ?? "—", entry.Description[prefs.Language] }) { Tag = entry };
+                    SetRowState(row, entry, updatedRepos.Contains(entry.Repo));
+                    rows.Add(entry.Repo, row);
+                    list.Items.Add(row);
+                    if (selection == null || entry.Equals(selected)) selection = row;
+                }
+                if (selection != null) selection.Selected = true;
             }
-            list.EndUpdate();
+            finally { list.EndUpdate(); }
+        }
+
+        void SetRowState(ListViewItem row, Entry entry, bool highlighted)
+        {
+            string state = active.ContainsKey(entry) ? "ON" : "OFF";
+            string text = highlighted ? state + " ✓" : state;
+            if (row.SubItems[1].Text == text) return;
+            row.SubItems[1].Text = text;
+            if (highlighted || row.ListView != null)
+            {
+                row.BackColor = highlighted ? Color.FromArgb(218,244,220) : Color.Empty;
+                row.ForeColor = highlighted ? Color.FromArgb(22,74,39) : Color.Empty;
+            }
+        }
+
+        void RefreshRow(Entry entry)
+        {
+            var row = rows[entry.Repo];
+            SetRowState(row, entry, updatedRepos.Contains(entry.Repo));
+            string version = VersionOf(entry) ?? "—";
+            if (row.SubItems[2].Text != version) row.SubItems[2].Text = version;
+            if (!row.Selected) row.Selected = true;
         }
         void SetSelfState(UpdatePageState state,Func<string> message)
         {
@@ -253,38 +297,60 @@ namespace RoxyzsActPlugin
         {
             var etag=prefs.CatalogJson==null?null:prefs.CatalogETag;
             Run(async token=>{
-                Tuple<string,string> data;
+                Catalog data;
                 try { data=await packages.FetchCatalog(etag,token); }
                 catch(Exception ex) when(checkPortal && !token.IsCancellationRequested)
                 {
                     return ()=>{Try(()=>{throw ex;});CheckSelf();};
                 }
                 return ()=>{
-                    if(data!=null) ApplyCatalog(data.Item1,data.Item2);
+                    if(data!=null) ApplyCatalog(data);
                     if(checkPortal)CheckSelf();
                 };
             });
         }
-        void ApplyCatalog(string raw,string etag)
+        void ApplyCatalog(Catalog catalog)
         {
-            var next=Catalog.Parse(raw);
-            foreach(var removed in entries.Except(next))
+            if (prefs.CatalogJson == catalog.Json)
             {
-                Stop(removed);
-                prefs.Enabled.RemoveAll(repo=>repo==removed.Repo);
-                prefs.Versions.Remove(removed.Repo);
-                checkedVersions.Remove(removed);
-                prefs.TabNames.Remove(removed.Repo);prefs.TabOrder.RemoveAll(r=>r==removed.Repo);updatedRepos.Remove(removed.Repo);
+                prefs.CatalogETag = catalog.ETag;
+                return;
             }
-            foreach(var added in next.Except(entries))
+            var next = catalog.Entries;
+            // A new release often changes only discovery metadata, not the displayed plugin set.
+            if (entries.SequenceEqual(next))
             {
-                prefs.Enabled.RemoveAll(repo=>repo==added.Repo);
-                prefs.Versions.Remove(added.Repo);
+                foreach (var entry in next)
+                {
+                    var row = rows[entry.Repo];
+                    row.Tag = entry;
+                    var name = TabName(entry);
+                    if (row.Text != name) row.Text = name;
+                    string description = entry.Description[prefs.Language];
+                    if (row.SubItems[3].Text != description) row.SubItems[3].Text = description;
+                }
+                entries = next;
             }
-            entries=next;
-            prefs.CatalogJson=raw;
-            prefs.CatalogETag=etag;
-            Build();
+            else
+            {
+                foreach(var removed in entries.Except(next))
+                {
+                    Stop(removed);
+                    prefs.Enabled.RemoveAll(repo=>repo==removed.Repo);
+                    prefs.Versions.Remove(removed.Repo);
+                    checkedVersions.Remove(removed);
+                    prefs.TabNames.Remove(removed.Repo);prefs.TabOrder.RemoveAll(r=>r==removed.Repo);updatedRepos.Remove(removed.Repo);
+                }
+                foreach(var added in next.Except(entries))
+                {
+                    prefs.Enabled.RemoveAll(repo=>repo==added.Repo);
+                    prefs.Versions.Remove(added.Repo);
+                }
+                entries = next;
+                RefreshList();
+            }
+            prefs.CatalogJson = catalog.Json;
+            prefs.CatalogETag = catalog.ETag;
         }
         void Enable(Entry i)
         {
@@ -320,7 +386,7 @@ namespace RoxyzsActPlugin
         {
             Start(i,v);prefs.Versions[i.Repo]=v;
             if(!prefs.Enabled.Contains(i.Repo))prefs.Enabled.Add(i.Repo);
-            RefreshList(i);
+            RefreshRow(i);
         }
         void PrepareSelf()
         {
@@ -368,7 +434,7 @@ namespace RoxyzsActPlugin
                                 try{Start(item,release.Version.ToString());}catch{Start(item,old);throw;}
                             }
                             prefs.Versions[item.Repo]=release.Version.ToString();
-                            updatedRepos.Add(item.Repo);updated++;RefreshList(item);
+                            updatedRepos.Add(item.Repo);updated++;RefreshRow(item);
                         }
                         else unchanged++;
                         next(index+1);
@@ -430,7 +496,9 @@ namespace RoxyzsActPlugin
                 try{worker.GetAwaiter().GetResult();}catch(Exception ex){Debug.WriteLine(ex.Message);}
                 worker=null;cancel.Dispose();cancel=null;
             }
+            onFailure = null;
             foreach(var i in active.Keys.ToArray())Try(()=>Stop(i));
+            rows.Clear();
             Try(Save); status.TextChanged-=StatusChanged; packages?.Dispose();surface?.Dispose();checkedVersions.Clear();updatedRepos.Clear();dragEntry=null;
         }
     }

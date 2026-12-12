@@ -45,7 +45,7 @@ namespace RoxyzsActPlugin
         }
         public string Local(Entry item, string version) =>
             Path.Combine(root, item.Repo, ParseVersion(version).ToString(), item.Dll + ".dll");
-        internal async Task<Tuple<string,string>> FetchCatalog(string etag,CancellationToken token)
+        internal async Task<Catalog> FetchCatalog(string etag,CancellationToken token)
         {
             var url="https://raw.githubusercontent.com/Roxyz0501/roxyzs-act-plugin/main/catalog.json";
             using(var request=new HttpRequestMessage(HttpMethod.Get,url))
@@ -56,8 +56,7 @@ namespace RoxyzsActPlugin
                     if(response.StatusCode==HttpStatusCode.NotModified)return null;
                     Ensure(response);
                     var raw=Encoding.UTF8.GetString(await Read(response,512*1024,token).ConfigureAwait(false));
-                    Catalog.Parse(raw);
-                    return Tuple.Create(raw,response.Headers.ETag?.ToString());
+                    return new Catalog(raw,response.Headers.ETag?.ToString());
                 }
             }
         }

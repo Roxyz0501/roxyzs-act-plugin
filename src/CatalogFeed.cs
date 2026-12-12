@@ -6,8 +6,19 @@ using System.Web.Script.Serialization;
 
 namespace RoxyzsActPlugin
 {
-    internal static class Catalog
+    internal sealed class Catalog
     {
+        internal readonly string Json;
+        internal readonly string ETag;
+        internal readonly Entry[] Entries;
+
+        internal Catalog(string json, string etag)
+        {
+            Entries = Parse(json);
+            Json = json;
+            ETag = etag;
+        }
+
         public sealed class Row
         {
             public string Name { get; set; }

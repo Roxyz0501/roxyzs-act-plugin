@@ -24,6 +24,7 @@ namespace RoxyzsActPlugin
 
         bool ApplyLegacyLanguage(Control parent)
         {
+            if (!parent.HasChildren) return false;
             bool changed = false;
             foreach (Control child in parent.Controls.Cast<Control>().ToArray())
             {
@@ -55,8 +56,12 @@ namespace RoxyzsActPlugin
 
         void ClearHighlights()
         {
+            foreach (var repo in updatedRepos)
+            {
+                var row = rows[repo];
+                SetRowState(row, (Entry)row.Tag, false);
+            }
             updatedRepos.Clear();
-            RefreshList();
         }
 
         void AddRenameControls(Control bar)
@@ -84,8 +89,7 @@ namespace RoxyzsActPlugin
             else prefs.TabNames[item.Repo] = name;
             var displayName = TabName(item);
             if (active.TryGetValue(item,out var slot)) slot.Item2.Text = displayName;
-            foreach (ListViewItem row in list.Items)
-                if (item.Equals(row.Tag)) { row.Text = displayName; break; }
+            rows[item.Repo].Text = displayName;
         }
 
         void InsertChildPage(Entry item,TabPage page)
